@@ -1,0 +1,22 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cool-lamport-d99d0a6ca9-route
+  namespace: apps-dev
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: lcnc-gateway
+      namespace: default
+      sectionName: https
+  hostnames:
+    - "cc1fbde45ead-in-south-02.mayson.dev"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /ap-northeast-1-backstractelb-b28fc0-coll-5da9ac82b65d4deeb7543c29ce5b2627
+      backendRefs:
+        - name: cool-lamport-d99d0a6ca9-srv
+          port: 80

@@ -1,0 +1,116 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cool-lamport-d99d0a6ca9-bst-token
+  namespace: apps-dev
+  labels:
+    app: cool-lamport-d99d0a6ca9
+    managed-by: backstract
+  annotations:
+    backstract.io/token-scope: "storage.*,cache.*"
+type: Opaque
+stringData:
+  token: "PLACEHOLDER_BST_TOKEN_REPLACE_AT_RUNTIME"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cool-lamport-d99d0a6ca9-depl
+  namespace: apps-dev
+  labels:
+    app: cool-lamport-d99d0a6ca9
+    release: prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cool-lamport-d99d0a6ca9
+      release: prometheus
+  template:
+    metadata:
+      labels:
+        app: cool-lamport-d99d0a6ca9
+        release: prometheus
+    spec:
+      runtimeClassName: gvisor
+      imagePullSecrets:
+        - name: aws-ecr-creds
+      serviceAccountName: alloy-service-account
+      volumes:
+        - name: alloy-config
+          configMap:
+            name: alloy-configmap
+            items:
+              - key: alloy.river
+                path: config.alloy
+        - name: podinfo
+          downwardAPI:
+            items:
+              - path: "labels"
+                fieldRef:
+                  fieldPath: metadata.labels
+              - path: "annotations"
+                fieldRef:
+                  fieldPath: metadata.annotations
+      containers:
+        - name: cool-lamport-d99d0a6ca9
+          image: 216084506783.dkr.ecr.ap-south-1.amazonaws.com/backstract_apps:cool-lamport-d99d0a6ca9
+          imagePullPolicy: Always
+          env:
+            - name: BACKSTRACT_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cool-lamport-d99d0a6ca9-bst-token
+                  key: token
+            - name: BACKSTRACT_PLATFORM_URL
+              value: "https://api.beemerbenzbentley.site/sigma"
+          envFrom:
+            - configMapRef:
+                name: env-configmap-coll-5da9ac82b65d4deeb7543c29ce5b2627-deployment-e40a1b12-f36a-4154-b384-c560a813c0c0
+            - secretRef:
+                name: app-secrets-coll-5da9ac82b65d4deeb7543c29ce5b2627
+            - secretRef:
+                name: app-resources-secrets-coll-5da9ac82b65d4deeb7543c29ce5b2627
+                optional: true
+          ports:
+            - containerPort: 8080
+              name: http
+            - containerPort: 8080
+              name: metrics
+          resources:
+            requests:
+              memory: "300Mi"
+              cpu: "50m"
+            limits:
+              memory: "300Mi"
+              cpu: "1"
+        - name: alloy-sidecar
+          image: grafana/alloy:latest
+          args:
+            - "run"
+            - "/etc/alloy/config.alloy"
+            - "--server.http.listen-addr=0.0.0.0:12345"
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+              protocol: TCP
+            - name: otlp-http
+              containerPort: 4318
+              protocol: TCP
+            - name: alloy-http
+              containerPort: 12345
+              protocol: TCP
+          volumeMounts:
+            - name: alloy-config
+              mountPath: /etc/alloy
+            - name: podinfo
+              mountPath: /etc/podinfo
+              readOnly: true
+          resources:
+            requests:
+              memory: "100Mi"
+              cpu: "20m"
+            limits:
+              memory: "50Mi"
+              cpu: "100m"
